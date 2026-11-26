@@ -159,7 +159,7 @@ header.top{display:flex;align-items:center;gap:12px;padding-block:6px 18px}
 /* wheel */
 .wheelstage{display:flex;flex-direction:column;align-items:center;gap:16px}
 .wheelwrap{position:relative;width:min(400px,86vw);aspect-ratio:1;max-width:100%}
-.wheelwrap canvas{width:100%;height:100%;border-radius:50%;transition:transform 4.2s cubic-bezier(.12,.75,.15,1);box-shadow:0 0 0 10px #f4e7c2,0 0 0 16px #c79a3c,0 20px 50px rgba(0,0,0,.5)}
+.wheelwrap canvas{width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 10px #f4e7c2,0 0 0 16px #c79a3c,0 20px 50px rgba(0,0,0,.5)}
 .pointer{position:absolute;left:50%;top:-22px;transform:translateX(-50%);width:0;height:0;border-left:20px solid transparent;border-right:20px solid transparent;border-top:42px solid var(--gold);filter:drop-shadow(0 4px 4px rgba(0,0,0,.4));z-index:2}
 .hub{position:absolute;inset:0;margin:auto;width:20%;height:20%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#e9d9ff 60%,#b89be6);display:grid;place-items:center;font-family:var(--f-music);font-size:2.2rem;color:var(--violet);box-shadow:0 4px 12px rgba(0,0,0,.35)}
 .spin{font-family:var(--f-display);font-size:1.5rem;padding:14px 38px}
@@ -223,8 +223,7 @@ code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px;font-siz
 const SUZUKI = [
  // Bog 1
  {id:"s1-1",book:1,nr:1,title:"Twinkle-variationer",composer:"Suzuki / folkemelodi",key:"A",time:"4/4",passages:[
-   {name:"Tema, takt 1–4",notes:"A4/4 A4/4 E5/4 E5/4 | F#5/4 F#5/4 E5/2 | D5/4 D5/4 C#5/4 C#5/4 | B4/4 B4/4 A4/2"},
-   {name:"Tema, takt 5–8",notes:"E5/4 E5/4 D5/4 D5/4 | C#5/4 C#5/4 B4/2 | E5/4 E5/4 D5/4 D5/4 | C#5/4 C#5/4 B4/2"}]},
+   {name:"Temaet, takt 1–4",notes:"A4/4 A4/4 E5/4 E5/4 | F#5/4 F#5/4 E5/2 | D5/4 D5/4 C#5/4 C#5/4 | B4/4 B4/4 A4/2"}]},
  {id:"s1-2",book:1,nr:2,title:"Lightly Row",composer:"Folkemelodi",key:"A",time:"4/4",passages:[
    {name:"Takt 1–4",notes:"E5/4 C#5/4 C#5/2 | D5/4 B4/4 B4/2 | A4/4 B4/4 C#5/4 D5/4 | E5/4 E5/4 E5/2"}]},
  {id:"s1-3",book:1,nr:3,title:"Song of the Wind",composer:"Folkemelodi",key:"A",time:"4/4",passages:[
@@ -255,7 +254,7 @@ const SUZUKI = [
  {id:"s2-8",book:2,nr:8,title:"Witches' Dance (tema)",composer:"N. Paganini",key:"A",time:"6/8",passages:[]},
  {id:"s2-9",book:2,nr:9,title:"Gavotte fra Mignon",composer:"A. Thomas",key:"D",time:"4/4",passages:[]},
  {id:"s2-10",book:2,nr:10,title:"Gavotte",composer:"J.B. Lully",key:"G",time:"4/4",passages:[
-   {name:"Takt 1–4",notes:""},{name:"Takt 5–8",notes:""},{name:"Den svære takt",notes:""}]},
+   {name:"Udvalgte takter",notes:""}]},
  {id:"s2-11",book:2,nr:11,title:"Minuet in G",composer:"L. van Beethoven",key:"G",time:"3/4",passages:[]},
  {id:"s2-12",book:2,nr:12,title:"Minuet",composer:"L. Boccherini",key:"A",time:"3/4",passages:[]},
 ];
@@ -515,6 +514,27 @@ const Mic={
 
 function chime(){try{const c=new (window.AudioContext||window.webkitAudioContext)();[0,4,7,12].forEach((s,i)=>{const o=c.createOscillator(),g=c.createGain();o.type="triangle";o.frequency.value=660*Math.pow(2,s/12);g.gain.setValueAtTime(0,c.currentTime+i*.09);g.gain.linearRampToValueAtTime(.18,c.currentTime+i*.09+.02);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+i*.09+.5);o.connect(g).connect(c.destination);o.start(c.currentTime+i*.09);o.stop(c.currentTime+i*.09+.6)});setTimeout(()=>c.close(),1500)}catch(e){}}
 
+/* lykkehjul: klik-lyd for hvert felt + et "ding" til sidst */
+let wheelCtx=null;
+function wheelSound(){
+  try{wheelCtx=wheelCtx||new (window.AudioContext||window.webkitAudioContext)();wheelCtx.resume()}catch(e){return{tick(){},ding(){}}}
+  const c=wheelCtx;
+  const noise=c.createBuffer(1,Math.floor(c.sampleRate*0.03),c.sampleRate);const d=noise.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  let last=0;
+  return{
+    tick(){const t=c.currentTime;if(t-last<0.025)return;last=t;
+      const src=c.createBufferSource(),bp=c.createBiquadFilter(),g=c.createGain();
+      src.buffer=noise;bp.type="bandpass";bp.frequency.value=2600+Math.random()*500;bp.Q.value=2.5;g.gain.value=0.9;
+      src.connect(bp).connect(g).connect(c.destination);src.start(t);
+      const o=c.createOscillator(),og=c.createGain();o.type="triangle";o.frequency.setValueAtTime(1400,t);o.frequency.exponentialRampToValueAtTime(700,t+0.03);
+      og.gain.setValueAtTime(0.12,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.04);o.connect(og).connect(c.destination);o.start(t);o.stop(t+0.05)},
+    ding(){const t=c.currentTime+0.05;[0,4,7,12].forEach((s,i)=>{const o=c.createOscillator(),g=c.createGain();o.type="sine";o.frequency.value=784*Math.pow(2,s/12);
+      g.gain.setValueAtTime(0,t+i*0.08);g.gain.linearRampToValueAtTime(0.2,t+i*0.08+0.01);g.gain.exponentialRampToValueAtTime(0.001,t+i*0.08+0.8);
+      o.connect(g).connect(c.destination);o.start(t+i*0.08);o.stop(t+i*0.08+0.9)})}
+  };
+}
+
 /* =====================================================================
    PRACTICE WIDGET
    ===================================================================== */
@@ -526,21 +546,22 @@ let activePractice=null;
 function mountPractice(el,passage,{onSuccess}={}){
   activePractice?.destroy();
   const hasNotes=!!(passage.notes&&passage.notes.trim());
+  const MIC_HTML=MIC_SVG+'<span class="ring"></span>';
+  const idleText=hasNotes?"Tryk og spil!":"Tryk og spil hele stykket!";
   el.innerHTML=`
    <div class="eyebrow">${esc(passage.label||"Øvelse")}</div>
    <h3>${esc(passage.title)}</h3>
    ${passage.sub?`<div class="muted" style="font-weight:700">${esc(passage.sub)}</div>`:""}
-   ${hasNotes?`<div class="staffbox"></div>`:`<div class="nonotes">Spil <b>${esc(passage.title)}</b> fra din bog.<br><span style="font-weight:600">Noderne er ikke lagt ind endnu – bed en voksen om at skrive dem ind under ⚙︎ Forældre, så kan jeg lytte med.</span></div>`}
+   ${hasNotes?`<div class="staffbox"></div>`:`<div class="nonotes">Spil <b>${esc(passage.title)}</b> fra din bog. Jeg lytter med, og når du er færdig og stopper, får du din stjerne.</div>`}
    <div class="listen">
-     ${hasNotes?`<div class="tuner" aria-live="polite"><span>Jeg hører:</span><span class="note">–</span><div class="meter" title="Intonation"><i></i></div></div>
-     <button class="micbtn" aria-label="Start lytning">${MIC_SVG}<span class="ring"></span></button>
-     <div class="micstatus">Tryk og spil!</div><div class="hint"></div>
-     <button class="manual">Mikrofonen virker ikke? Tryk her, når du har spillet det rent</button>`
-     :`<button class="micbtn ok-manual" aria-label="Jeg spillede det">${CHECK_SVG}</button><div class="micstatus">Tryk, når du har spillet det rent!</div>`}
+     <div class="tuner" aria-live="polite"><span>Jeg hører:</span><span class="note">–</span><div class="meter" title="Intonation"><i></i></div></div>
+     <button class="micbtn" aria-label="Start lytning">${MIC_HTML}</button>
+     <div class="micstatus">${idleText}</div><div class="hint"></div>
+     <button class="manual">Mikrofonen virker ikke? Tryk her, når du har spillet det rent</button>
    </div>`;
   let targets=[];const box=$(".staffbox",el);
   const draw=()=>{if(box){targets=renderStaff(box,passage);mark()}};
-  let follower=null,listening=false,doneIdx=-1,cooldown=false;
+  let follower=null,listening=false,doneIdx=-1,cooldown=false,played=0,quiet=0;
   const btn=$(".micbtn",el),status=$(".micstatus",el),hint=$(".hint",el);
   function mark(){if(!box)return;box.querySelectorAll(".nt").forEach(g=>{const i=+g.dataset.i;g.classList.toggle("done",i<=doneIdx);g.classList.toggle("cur",listening&&i===doneIdx+1)})}
   function success(){
@@ -548,10 +569,10 @@ function mountPractice(el,passage,{onSuccess}={}){
     btn.className="micbtn ok";btn.innerHTML=CHECK_SVG;status.textContent=pick(["Super flot!","Wow, helt rent!","Du er en stjerne!","Bravo!","Fantastisk!"]);
     fireworks();chime();addStars(1);toast("+1 ★");
     onSuccess?.();
-    setTimeout(()=>{cooldown=false;doneIdx=-1;mark();btn.className="micbtn"+(hasNotes?"":" ok-manual");btn.innerHTML=hasNotes?MIC_SVG+'<span class="ring"></span>':CHECK_SVG;status.textContent=hasNotes?"Igen? Tryk og spil!":"Tryk, når du har spillet det rent!"},2600);
+    setTimeout(()=>{cooldown=false;doneIdx=-1;mark();btn.className="micbtn";btn.innerHTML=MIC_HTML;status.textContent="Igen? "+idleText},2600);
   }
   async function start(){
-    doneIdx=-1;follower=new Follower(targets,{strict:state.strict});listening=true;mark();
+    doneIdx=-1;played=0;quiet=0;follower=new Follower(targets,{strict:state.strict});listening=true;mark();
     btn.classList.add("on");btn.innerHTML=STOP_SVG+'<span class="ring"></span>';status.textContent="Jeg lytter…";hint.textContent="";
     const noteEl=$(".tuner .note",el),needle=$(".meter i",el),ring=$(".ring",btn);
     try{
@@ -559,6 +580,11 @@ function mountPractice(el,passage,{onSuccess}={}){
         ring.style.transform=`scale(${1+Math.min(.35,rms*4)})`;
         if(midi!=null){const n=Math.round(midi),c=(midi-n)*100;noteEl.textContent=DK_NAMES[((n%12)+12)%12];needle.style.left=`calc(${50+c}% - 2px)`}
         else noteEl.textContent="–";
+        if(!hasNotes){ // hele stykket: lyt efter spil, færdig når hun har spillet en stund og stopper
+          if(midi!=null){played++;quiet=0}else quiet++;
+          if(played>60*8&&quiet===1)status.textContent="Flot! Stop, når du er færdig…";
+          if(played>60*8&&quiet>60*2.5)success();
+          return}
         const ev=follower.frame(rms,midi);
         if(!ev)return;
         if(ev.type==="accept"){doneIdx=ev.index;mark();hint.textContent="";if(ev.done)success()}
@@ -566,15 +592,15 @@ function mountPractice(el,passage,{onSuccess}={}){
         else if(ev.type==="tune"){hint.textContent=ev.cents>0?"Lidt for højt – flyt fingeren en anelse ned":"Lidt for lavt – flyt fingeren en anelse op"}
       });
     }catch(e){
-      listening=false;btn.classList.remove("on");btn.innerHTML=MIC_SVG+'<span class="ring"></span>';mark();
+      listening=false;btn.classList.remove("on");btn.innerHTML=MIC_HTML;mark();
       status.textContent="Jeg kan ikke høre dig";
       hint.textContent=location.protocol==="http:"&&location.hostname!=="localhost"?"Mikrofonen kræver https.":"Tillad mikrofonen i browseren – eller brug knappen herunder.";
     }
   }
   function flashWrong(){const g=box?.querySelector(`.nt[data-i="${doneIdx+1}"]`);if(!g)return;g.classList.add("wrong");setTimeout(()=>g.classList.remove("wrong"),600)}
-  function stop(reset=true){if(!listening)return;listening=false;Mic.stop();btn.classList.remove("on");if(reset){btn.innerHTML=MIC_SVG+'<span class="ring"></span>';status.textContent="Tryk og spil!";}mark()}
-  btn.addEventListener("click",()=>{if(cooldown)return;if(!hasNotes){success();return}listening?stop():start()});
-  $(".manual",el)?.addEventListener("click",()=>{if(!cooldown)success()});
+  function stop(reset=true){if(!listening)return;listening=false;Mic.stop();btn.classList.remove("on");if(reset){btn.innerHTML=MIC_HTML;status.textContent=idleText}mark()}
+  btn.addEventListener("click",()=>{if(cooldown)return;if(listening){if(!hasNotes&&played>60*5){success();return}stop()}else start()});
+  $(".manual",el).addEventListener("click",()=>{if(!cooldown)success()});
   draw();
   const ro=new ResizeObserver(()=>{const w=box?.clientWidth;if(w&&w!==ro._w){ro._w=w;draw()}});box&&ro.observe(box);
   activePractice={destroy(){stop();ro.disconnect();activePractice=null}};
@@ -636,15 +662,18 @@ const _burst=burst;burst=function(x,y,c){_burst(x,y,c);if(!fxRaf)tick()};
 /* =====================================================================
    PASSAGE POOLS
    ===================================================================== */
-function passagesOf(p,label){return (p.passages||[]).map(ps=>({label,title:`${p.title}`,sub:`${ps.name} · ${pieceLabel(p)}`,notes:ps.notes,key:p.key,time:p.time,pieceId:p.id}))}
+/* Hvert stykke har ét udvalgt sted (et par takter) med noder */
+function excerptOf(p,label){const ps=(p.passages||[]).find(x=>x.notes&&x.notes.trim());if(!ps)return null;
+  return {label,title:p.title,sub:`${ps.name} · ${pieceLabel(p)}`,notes:ps.notes,key:p.key,time:p.time,pieceId:p.id}}
+function wholePiece(p){return {label:"Hele stykket",title:p.title,sub:`${pieceLabel(p)} · spil hele stykket fra start til slut`,notes:""}}
 function oldPieces(){const all=allPieces(),cur=currentPiece();
   const idx=SUZUKI.findIndex(p=>p.id===cur.id);
   return all.filter(p=>p.id!==cur.id&&(p.kind==="custom"||idx<0||SUZUKI.findIndex(s=>s.id===p.id)<idx))}
 function readingPassage(r){return {label:"Nodelæsning",title:r.title,sub:r.tip,notes:r.notes,key:r.key,time:r.time}}
 function randomPassage(){
   const cur=currentPiece();
-  const curP=passagesOf(cur,"Mit stykke nu");
-  const oldP=oldPieces().flatMap(p=>passagesOf(p,"Gammelt stykke")).filter(p=>p.notes&&p.notes.trim());
+  const curP=[excerptOf(cur,"Mit stykke nu")].filter(Boolean);
+  const oldP=oldPieces().map(p=>excerptOf(p,"Gammelt stykke")).filter(Boolean);
   const readP=READING.map(readingPassage);
   const r=Math.random();
   if(r<.45&&curP.length)return pick(curP);
@@ -698,27 +727,13 @@ function vStart(){
   cleanup.push(()=>game?.destroy());
 }
 
-const SCALES={G:"G3/4 A3/4 B3/4 C4/4 | D4/4 E4/4 F#4/4 G4/4 | A4/4 B4/4 C5/4 D5/4 | E5/4 F#5/4 G5/2",
-  D:"D4/4 E4/4 F#4/4 G4/4 | A4/4 B4/4 C#5/4 D5/4 | D5/4 C#5/4 B4/4 A4/4 | G4/4 F#4/4 E4/4 D4/4",
-  A:"A3/4 B3/4 C#4/4 D4/4 | E4/4 F#4/4 G#4/4 A4/4 | A4/4 B4/4 C#5/4 D5/4 | E5/4 F#5/4 G#5/4 A5/4",
-  C:"C4/4 D4/4 E4/4 F4/4 | G4/4 A4/4 B4/4 C5/4",F:"F4/4 G4/4 A4/4 Bb4/4 | C5/4 D5/4 E5/4 F5/4",
-  Gm:"G3/4 A3/4 Bb3/4 C4/4 | D4/4 Eb4/4 F#4/4 G4/4 | G4/4 F#4/4 Eb4/4 D4/4 | C4/4 Bb3/4 A3/4 G3/4",
-  Dm:"D4/4 E4/4 F4/4 G4/4 | A4/4 Bb4/4 C#5/4 D5/4",Am:"A4/4 B4/4 C5/4 D5/4 | E5/4 F5/4 G#5/4 A5/4",Em:"E4/4 F#4/4 G4/4 A4/4 | B4/4 C5/4 D#5/4 E5/4"};
 function vNow(){
   const p=currentPiece();
-  const list=passagesOf(p,"Mit stykke nu");
-  if(SCALES[p.key])list.unshift({label:"Opvarmning",title:`${KEY_LABEL[p.key]} skala`,sub:`${p.title} står i ${KEY_LABEL[p.key]}. Varm fingrene op!`,notes:SCALES[p.key],key:p.key,time:"4/4"});
   view.innerHTML=head(esc(p.title))+`<p class="muted" style="font-weight:800;margin-top:-8px">${esc(p.composer||"")} · ${esc(pieceLabel(p))} · ${esc(KEY_LABEL[p.key]||"")}</p>
-   <div class="chips" id="pchips">${list.map((ps,i)=>`<button class="chip" aria-pressed="${i===0}" data-i="${i}">${esc(ps.label==="Opvarmning"?"Opvarmning":ps.sub.split(" · ")[0])}</button>`).join("")}
-   <button class="chip" data-i="whole">Hele stykket</button></div>
    <div class="grid2"><div class="card" id="gameC"></div><div class="card practice" id="pracC"></div></div>
    <div class="row" style="margin-top:14px"><button class="btn" id="newGame">🔀 Ny leg</button></div>`;
   let game;const setGame=()=>{game?.destroy();game=mountGame($("#gameC"),pick(GAMES))};setGame();$("#newGame").onclick=setGame;cleanup.push(()=>game?.destroy());
-  const show=i=>{view.querySelectorAll("#pchips .chip").forEach(c=>c.setAttribute("aria-pressed",c.dataset.i===String(i)));
-    const ps=i==="whole"?{label:"Hele stykket",title:p.title,sub:"Spil hele stykket fra start til slut.",notes:""}:list[i];
-    mountPractice($("#pracC"),ps,{onSuccess:()=>game?.rep()})};
-  view.querySelectorAll("#pchips .chip").forEach(c=>c.onclick=()=>show(c.dataset.i==="whole"?"whole":+c.dataset.i));
-  show(list.length?0:"whole");
+  mountPractice($("#pracC"),excerptOf(p,"Mit stykke nu")||wholePiece(p),{onSuccess:()=>game?.rep()});
 }
 
 const WHEEL_COLORS=["#ff7a59","#ffc94a","#5fe0a8","#4aa8ff","#a25cf0","#ff7a8a","#38d0d6","#f59e2e"];
@@ -749,18 +764,30 @@ function vWheel(){
     if(spinning||!items.length)return;spinning=true;activePractice?.destroy();
     const N=items.length,seg=360/N,win=Math.floor(Math.random()*N);
     const target=(270-(win*seg+seg*(0.2+Math.random()*0.6))+3600)%360;
-    rot+=360*5+((target-rot%360)+360)%360;
-    cv.style.transform=`rotate(${rot}deg)`;
-    setTimeout(()=>{spinning=false;showResult(items[win])},4300);
+    const from=rot,to=rot+360*5+((target-rot%360)+360)%360,dur=4300,t0=performance.now();
+    const snd=wheelSound();
+    const under=r=>Math.floor((((270-r)%360)+360)%360/seg);
+    let lastSeg=under(from);
+    const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step=now=>{
+      const t=reduce?1:Math.min(1,(now-t0)/dur), e=1-Math.pow(1-t,4);
+      rot=from+(to-from)*e; cv.style.transform=`rotate(${rot}deg)`;
+      const sg=under(rot); if(sg!==lastSeg){lastSeg=sg;snd.tick();pointerKick()}
+      if(t<1){spinRaf=requestAnimationFrame(step);return}
+      rot=to%360;cv.style.transform=`rotate(${rot}deg)`;spinning=false;snd.ding();showResult(items[win]);
+    };
+    spinRaf=requestAnimationFrame(step);
   };
+  let spinRaf=0;cleanup.push(()=>cancelAnimationFrame(spinRaf));
+  const ptr=$(".pointer",view);
+  function pointerKick(){ptr.animate([{transform:"translateX(-50%) rotate(-14deg)"},{transform:"translateX(-50%) rotate(0)"}],{duration:120})}
   let game;cleanup.push(()=>game?.destroy());
   function showResult(p){
     fireworks(2);
-    const ps=(p.passages||[]).filter(x=>x.notes&&x.notes.trim());
     const g=pick(GAMES);
     $("#res").innerHTML=`<div class="eyebrow">Hjulet valgte</div><h3>${esc(p.title)}</h3><p class="muted" style="font-weight:800">${esc(p.composer||"")} · ${esc(pieceLabel(p))}</p><div id="rg"></div><div id="rp" class="practice" style="margin-top:12px"></div>`;
     game?.destroy();game=mountGame($("#rg"),g);
-    const passage=ps.length?Object.assign(passagesOf(Object.assign({},p,{passages:[pick(ps)]}),"Gammelt stykke")[0]):{label:"Hele stykket",title:p.title,sub:"Spil hele stykket – kan du det stadig udenad?",notes:""};
+    const passage=excerptOf(p,"Gammelt stykke")||Object.assign(wholePiece(p),{sub:"Spil hele stykket – kan du det stadig udenad?"});
     mountPractice($("#rp"),passage,{onSuccess:()=>game?.rep()});
     $("#res").scrollIntoView({behavior:"smooth",block:"start"});
   }
@@ -785,7 +812,7 @@ function vParents(){
        <li>Varighed: <code>/1</code> hel, <code>/2</code> halv, <code>/4</code> fjerdedel, <code>/8</code> ottendedel. Punkteret: <code>/4.</code></li>
        <li>Kryds/b: <code>F#5/4</code>, <code>Bb4/4</code>. <code>H</code> må også bruges for B. Opløsningstegn: <code>Fn5/4</code>.</li>
        <li>Pause: <code>r/4</code>. Taktstreg: <code>|</code></li>
-       <li>Én øvelse pr. linje: <code>Takt 1–4: G4/4 A4/4 B4/2 | …</code></li>
+       <li>Vælg ét typisk sted i stykket – fx de takter, hun synes er sværest.</li>
        <li>Hold øvelserne korte (2–4 takter) – så er de sjovere at klare.</li>
      </ul>
    </div>
@@ -804,19 +831,20 @@ function vParents(){
   function editor(id){
     const isNew=id==="__new";const p=isNew?{id:"c"+Date.now(),title:"",composer:"",key:"D",time:"4/4",passages:[],kind:"custom"}:pieceById(id);
     const isSuz=p.kind==="suzuki";
+    const ex=(p.passages||[]).find(x=>x.notes&&x.notes.trim())||(p.passages||[])[0]||{};
     $("#ed").innerHTML=`
       <div class="two"><label>Titel<input id="fT" value="${esc(p.title)}" ${isSuz?"":""}></label><label>Komponist<input id="fC" value="${esc(p.composer||"")}"></label></div>
       <div class="two"><label>Toneart<select id="fK">${Object.keys(KEYS).map(k=>`<option value="${k}" ${k===p.key?"selected":""}>${KEY_LABEL[k]}</option>`).join("")}</select></label>
       <label>Taktart<select id="fM">${["2/4","3/4","4/4","2/2","6/8","3/8"].map(t=>`<option ${t===p.time?"selected":""}>${t}</option>`).join("")}</select></label></div>
-      <label>Øvelser (én pr. linje: <i>navn: noder</i>)<textarea id="fP" spellcheck="false">${esc((p.passages||[]).map(x=>`${x.name}: ${x.notes}`).join("\n"))}</textarea></label>
+      <label>Hvilke takter? (vises for barnet)<input id="fN" placeholder="fx Takt 9–12" value="${esc(ex.name||"")}"></label>
+      <label>Noder for de udvalgte takter<textarea id="fP" spellcheck="false" placeholder="fx D5/4 G4/8 A4/8 B4/8 C5/8 | D5/4 G4/4 G4/4">${esc(ex.notes||"")}</textarea></label>
       <div class="err" id="fErr"></div>
       <div class="staffbox" id="fPrev" hidden></div>
       <div class="row"><button class="btn small" id="fPrevBtn">Vis noder</button><button class="btn gold small" id="fSave">Gem</button>
       ${isSuz&&state.overrides[p.id]?`<button class="btn small" id="fReset">Gendan standard</button>`:""}
       ${p.kind==="custom"&&!isNew?`<button class="btn small" id="fDel">Slet stykke</button>`:""}<span id="fMsg" class="okmsg"></span></div>`;
-    const read=()=>{const passages=[],errs=[];
-      $("#fP").value.split("\n").map(l=>l.trim()).filter(Boolean).forEach((l,i)=>{const k=l.indexOf(":");const name=k>0?l.slice(0,k).trim():`Øvelse ${i+1}`;const notes=k>0?l.slice(k+1).trim():l;
-        const r=parseNotes(notes);r.errors.forEach(e=>errs.push(`${name}: ${e}`));passages.push({name,notes})});
+    const read=()=>{const notes=$("#fP").value.replace(/\s+/g," ").trim(),name=$("#fN").value.trim()||"Udvalgte takter";
+      const errs=parseNotes(notes).errors;const passages=[{name,notes}];
       return {passages,errs,data:{title:$("#fT").value.trim()||"Uden titel",composer:$("#fC").value.trim(),key:$("#fK").value,time:$("#fM").value}}};
     $("#fPrevBtn").onclick=()=>{const {passages,errs,data}=read();$("#fErr").textContent=errs.join("\n");const f=passages.find(x=>x.notes);const box=$("#fPrev");if(!f){box.hidden=true;return}box.hidden=false;renderStaff(box,{notes:f.notes,key:data.key,time:data.time,title:f.name})};
     $("#fSave").onclick=()=>{const {passages,errs,data}=read();$("#fErr").textContent=errs.join("\n");if(errs.length)return;
